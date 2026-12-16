@@ -269,12 +269,12 @@ resource "aws_launch_template" "bastion_launch_template" {
 
   tag_specifications {
     resource_type = "instance"
-    tags          = merge(map("Name", var.bastion_launch_template_name), merge(var.tags))
+    tags          = merge({ Name = var.bastion_launch_template_name }, merge(var.tags))
   }
 
   tag_specifications {
     resource_type = "volume"
-    tags          = merge(map("Name", var.bastion_launch_template_name), merge(var.tags))
+    tags          = merge({ Name = var.bastion_launch_template_name }, merge(var.tags))
   }
 
   lifecycle {
@@ -306,10 +306,17 @@ resource "aws_autoscaling_group" "bastion_auto_scaling_group" {
     "OldestLaunchConfiguration",
   ]
 
-  tags = concat(
-    list(map("key", "Name", "value", "ASG-${local.name_prefix}", "propagate_at_launch", true)),
-    local.tags_asg_format
-  )
+  dynamic "tag" {
+    for_each = concat(
+      [tomap({ key = "Name", value = "ASG-${local.name_prefix}", propagate_at_launch = "true" })],
+      local.tags_asg_format
+    )
+    content {
+      key                 = tag.value["key"]
+      value               = tag.value["value"]
+      propagate_at_launch = tag.value["propagate_at_launch"] == "true"
+    }
+  }
 
   lifecycle {
     create_before_destroy = true
